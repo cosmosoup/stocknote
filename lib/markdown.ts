@@ -15,14 +15,16 @@ export function convertMdToHtml(md: string): string {
   // 水平線
   html = html.replace(/^---+$/gm, "<hr>");
 
+  // ブロック要素は前後を空行にする（直後の文章が <p> に入らず、裸のテキストになるのを防ぐ）
+
   // 見出し（h2, h3, h4）
-  html = html.replace(/^#### (.+)$/gm, "<h4>$1</h4>");
-  html = html.replace(/^### (.+)$/gm, "<h3>$1</h3>");
-  html = html.replace(/^## (.+)$/gm, "<h2>$1</h2>");
-  html = html.replace(/^# (.+)$/gm, "<h1>$1</h1>");
+  html = html.replace(/^#### (.+)$/gm, "\n<h4>$1</h4>\n");
+  html = html.replace(/^### (.+)$/gm, "\n<h3>$1</h3>\n");
+  html = html.replace(/^## (.+)$/gm, "\n<h2>$1</h2>\n");
+  html = html.replace(/^# (.+)$/gm, "\n<h1>$1</h1>\n");
 
   // blockquote
-  html = html.replace(/^> (.+)$/gm, "<blockquote>$1</blockquote>");
+  html = html.replace(/^> (.+)$/gm, "\n<blockquote>$1</blockquote>\n");
 
   // テーブル
   html = html.replace(
@@ -47,7 +49,7 @@ export function convertMdToHtml(md: string): string {
           return `<tr>${cells}</tr>`;
         })
         .join("\n");
-      return `<div class="rpt-tbl-wrap"><table><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table></div>`;
+      return `\n\n<div class="rpt-tbl-wrap"><table><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table></div>\n\n`;
     }
   );
 
@@ -59,18 +61,19 @@ export function convertMdToHtml(md: string): string {
       .filter((l) => l.trim())
       .map((l) => `<li>${l.replace(/^[-*] /, "")}</li>`)
       .join("");
-    return `<ul>${items}</ul>`;
+    return `\n\n<ul>${items}</ul>\n\n`;
   });
 
-  // リスト（順序あり）
-  html = html.replace(/((?:^\d+\. .+\n?)+)/gm, (block) => {
+  // リスト（順序あり）。項目の間が空行でも1つのリストにまとめ、開始番号を引き継ぐ
+  html = html.replace(/(^\d+\. .+(?:\n+\d+\. .+)*)/gm, (block) => {
+    const start = parseInt(block, 10);
     const items = block
       .trim()
       .split("\n")
       .filter((l) => l.trim())
       .map((l) => `<li>${l.replace(/^\d+\. /, "")}</li>`)
       .join("");
-    return `<ol>${items}</ol>`;
+    return `\n\n<ol${start > 1 ? ` start="${start}"` : ""}>${items}</ol>\n\n`;
   });
 
   // 投資仮説判定バッジ

@@ -55,14 +55,15 @@ function applyStyles(doc: Document) {
 function toCards(doc: Document) {
   const report = doc.querySelector<HTMLElement>(".report:not(.topics-section)");
   if (!report || report.dataset.cards) return;
-  const nodes = Array.from(report.children);
-  if (nodes.filter((n) => n.tagName === "H2").length < 3) return;
+  // children だとタグに囲まれていない文章が取り残されるため、childNodes を使う
+  const nodes = Array.from(report.childNodes);
+  if (nodes.filter((n) => n.nodeName === "H2").length < 3) return;
   report.dataset.cards = "1";
 
   const cards: HTMLDetailsElement[] = [];
   let body: HTMLElement | null = null;
   for (const node of nodes) {
-    if (node.tagName === "H2") {
+    if (node.nodeName === "H2") {
       const card = doc.createElement("details");
       card.className = "sn-acc";
       const summary = doc.createElement("summary");
@@ -71,7 +72,7 @@ function toCards(doc: Document) {
       body.className = "sn-acc-body";
       card.append(summary, body);
       cards.push(card);
-      node.remove();
+      report.removeChild(node);
     } else if (body) {
       body.appendChild(node);
     }
