@@ -1,6 +1,7 @@
 "use client";
 
 import AppShell from "@/app/_components/AppShell";
+import AiModeCard from "@/app/_components/AiModeCard";
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { PortfolioItem } from "@/types";
 
@@ -146,6 +147,8 @@ export default function PortfolioPage() {
     <AppShell active="/portfolio" title="資産管理">
 
       <div className="max-w-4xl mx-auto px-4 py-6 space-y-6 page-enter">
+
+        <AiModeCard />
 
         {/* マクロ投資戦略 */}
         <div className="bg-white rounded-lg p-5 border border-slate-200 shadow-sm">

@@ -1,6 +1,8 @@
 "use client";
 
-import AppShell, { primaryButton } from "@/app/_components/AppShell";
+import AppShell from "@/app/_components/AppShell";
+import GenerateButton from "@/app/_components/GenerateButton";
+import type { AiTier } from "@/types";
 import WeeklyStrip from "@/app/_components/WeeklyStrip";
 import { useState, useEffect, useCallback, useRef } from "react";
 import ReportIframe from "@/app/_components/ReportIframe";
@@ -70,11 +72,11 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [generating]);
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (tier?: AiTier) => {
     setGenerating(true);
     setError(null);
     try {
-      const res = await fetch("/api/report", { method: "POST" });
+      const res = await fetch("/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tier }) });
       const data = await res.json() as { ok?: boolean; error?: string };
       if (!res.ok || data.error) throw new Error(data.error ?? "Failed");
       await fetchLatestReport();
@@ -87,7 +89,7 @@ export default function HomePage() {
 
 
   return (
-    <AppShell active="/" title="ホーム" actions={<button onClick={() => void handleGenerate()} disabled={generating} className={primaryButton}>{generating ? "生成中…" : "今すぐ生成"}</button>}>
+    <AppShell active="/" title="ホーム" actions={<GenerateButton label="今すぐ生成" busyLabel="生成中…" busy={generating} onSelect={(t) => void handleGenerate(t)} />}>
 
       {/* エラー */}
       {error && (
@@ -142,12 +144,7 @@ export default function HomePage() {
       {!loading && !reportHtml && !generating && (
         <div className="flex flex-col items-center justify-center min-h-96 gap-4 page-enter">
           <p className="text-slate-500 text-lg">まだレポートがありません</p>
-          <button
-            onClick={() => void handleGenerate()}
-            className="px-6 py-2 bg-[#008b8b] hover:bg-[#006d6d] text-white rounded-lg font-medium transition-colors"
-          >
-            最初のレポートを生成する
-          </button>
+          <GenerateButton label="最初のレポートを生成する" busyLabel="生成中…" busy={generating} onSelect={(t) => void handleGenerate(t)} />
         </div>
       )}
 

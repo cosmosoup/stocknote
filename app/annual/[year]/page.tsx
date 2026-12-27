@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import AppShell, { primaryButton } from "@/app/_components/AppShell";
+import AppShell from "@/app/_components/AppShell";
+import GenerateButton from "@/app/_components/GenerateButton";
 import { ChartCard, LineChart, BarChart, HBars, StackedShare, Heatmap, PALETTE } from "@/app/_components/charts";
-import type { AnnualReport } from "@/types";
+import type { AiTier, AnnualReport } from "@/types";
 
 const sign = (v: number, d = 1) => `${v >= 0 ? "+" : ""}${v.toFixed(d)}%`;
 const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
@@ -43,11 +44,11 @@ export default function AnnualPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const generate = async () => {
+  const generate = async (tier: AiTier) => {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/annual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ year: Number(year) }) });
+      const res = await fetch("/api/annual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ year: Number(year), tier }) });
       const data = await res.json() as { error?: string };
       if (data.error) throw new Error(data.error);
       await load();
@@ -67,7 +68,7 @@ export default function AnnualPage() {
       active="/history"
       back="/history"
       title={`${year}年の総括`}
-      actions={<button onClick={() => void generate()} disabled={busy} className={primaryButton}>{busy ? "作成中…" : report ? "更新" : "作成する"}</button>}
+      actions={<GenerateButton label={report ? "更新" : "作成する"} busyLabel="作成中…" busy={busy} onSelect={(t) => void generate(t)} />}
     >
       <div className="max-w-5xl mx-auto px-4 space-y-4">
         {error && <div className="rounded-2xl bg-rose-50 text-rose-700 text-sm px-4 py-3">{error}</div>}
@@ -162,7 +163,7 @@ export default function AnnualPage() {
             )}
 
             <section className="sn-card p-6">
-              <div className="sn-label mb-3">AIによる振り返り</div>
+              <div className="sn-label mb-3">AIによる振り返り{report.tier && `（${report.tier === "deep" ? "じっくり" : "軽め"}）`}</div>
               <div className="sn-prose" dangerouslySetInnerHTML={{ __html: html }} />
             </section>
           </div>

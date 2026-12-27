@@ -24,11 +24,11 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { year } = (await request.json()) as { year?: number };
+    const { year, tier } = (await request.json()) as { year?: number; tier?: unknown };
     if (!year || !Number.isInteger(year) || year < 2000 || year > 2100) {
       return NextResponse.json({ error: "year is required" }, { status: 400 });
     }
-    await generateAnnualReport(year);
+    await generateAnnualReport(year, tier);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return fail(err);

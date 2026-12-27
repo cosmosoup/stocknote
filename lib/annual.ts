@@ -3,6 +3,7 @@ import { toSessions } from "./records";
 import { getChangeFixes } from "./corrections";
 import { listWeeks, weekStats } from "./weekly";
 import { complete } from "./llm";
+import { resolveTier } from "./aiMode";
 import type { AnnualReport, AnnualStats, MarketData } from "@/types";
 
 /**
@@ -172,7 +173,8 @@ export async function listAnnualYears(): Promise<{ year: number; generated_at: s
 
 const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
 
-export async function generateAnnualReport(year: number): Promise<AnnualReport> {
+export async function generateAnnualReport(year: number, requested?: unknown): Promise<AnnualReport> {
+  const tier = await resolveTier("annual", requested);
   const s = await buildAnnualStats(year);
   const partial = s.to < `${year}-12-30`;
   const strategy = await getMacroStrategy();
@@ -217,8 +219,8 @@ ${s.allocation.map((a) => `${a.month}:${a.cash.toFixed(0)}%`).join(" / ")}
 ## 週間予測
 ${s.predictions.total ? `${s.predictions.hit}/${s.predictions.total} 的中。${s.predictions.byStars.filter((b) => b.total).map((b) => `★${b.stars}: ${b.hit}/${b.total}`).join(" / ")}` : "この年の答え合わせ実績はまだなし（「実績なし」と書き、評価しない）"}`;
 
-  const analysis_md = await complete({ system, user, maxTokens: 16000 });
-  const report: AnnualReport = { year, generated_at: new Date().toISOString(), partial, stats: s, analysis_md };
+  const analysis_md = await complete({ system, user, maxTokens: 16000, tier });
+  const report: AnnualReport = { year, generated_at: new Date().toISOString(), partial, stats: s, analysis_md, tier };
   const { error } = await getSupabase()
     .from("settings")
     .upsert([{ key: KEY + year, value: JSON.stringify(report) }], { onConflict: "key" });

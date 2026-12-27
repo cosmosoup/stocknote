@@ -3,6 +3,7 @@ import { fetchMarketData, adjustForSplits } from "./market";
 import { fetchNews, newsToString } from "./news";
 import { fetchMacroContext } from "./macro";
 import { complete } from "./llm";
+import { resolveTier } from "./aiMode";
 import type { WeekRecord, WeekPick, WeekStats } from "@/types";
 
 /**
@@ -115,7 +116,8 @@ const PREDICT_SCHEMA = {
   },
 };
 
-export async function createWeek(): Promise<WeekRecord> {
+export async function createWeek(requested?: unknown): Promise<WeekRecord> {
+  const tier = await resolveTier("weekly", requested);
   const now = jstNow();
   const week = targetWeek(now);
   const dow = now.getUTCDay();
@@ -166,7 +168,7 @@ ${lines.join("\n")}
 ## ニュース
 ${newsToString(news)}`;
 
-  const out = JSON.parse(await complete({ system, user, schema: PREDICT_SCHEMA, maxTokens: 12000 })) as {
+  const out = JSON.parse(await complete({ system, user, schema: PREDICT_SCHEMA, maxTokens: 12000, tier })) as {
     market_view: string;
     picks: { ticker: string; direction: "up" | "down"; confidence: number; rationale: string; risk: string }[];
   };
@@ -179,7 +181,7 @@ ${newsToString(news)}`;
   });
   if (picks.length === 0) throw new Error("予測を作成できませんでした（価格または予測結果が取得できません）");
 
-  const rec: WeekRecord = { week, created_at: new Date().toISOString(), late, market_view: out.market_view, picks };
+  const rec: WeekRecord = { week, created_at: new Date().toISOString(), late, market_view: out.market_view, picks, tier };
   await saveWeek(rec);
   return rec;
 }
@@ -225,6 +227,7 @@ export async function gradeWeek(rec: WeekRecord): Promise<WeekRecord | null> {
           },
         },
         maxTokens: 8000,
+        tier: await resolveTier("weekly"),
       })
     ) as { lesson: string; reviews: { ticker: string; review: string }[] };
     rec.lesson = out.lesson;

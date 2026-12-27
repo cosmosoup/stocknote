@@ -1,4 +1,4 @@
-import type { MarketData, NewsItem, HistoryPoint } from "@/types";
+import type { MarketData, NewsItem, HistoryPoint, AiTier } from "@/types";
 import { buildStructureContext } from "./analysis";
 import { complete } from "./llm";
 
@@ -90,7 +90,8 @@ export async function generateReport(
   macroStrategy = "",
   macroContext = "",
   screeningContext = "",
-  continuityContext = ""
+  continuityContext = "",
+  tier: AiTier = "light"
 ): Promise<string> {
   const systemPrompt = `あなたは、マクロ環境の分析を最重視するトップヘッジファンドのポートフォリオ・マネージャーです。
 このポートフォリオのオーナーは中長期投資家（保有期間5年以上を基本とする）です。デイトレードや短期売買は想定していません。
@@ -211,5 +212,5 @@ export async function generateReport(
 - 【出力長の厳守】レポート全体を必ず9000トークン（目安：日本語12500文字）以内に収める。冗長な前置き・繰り返し・常套句は省き、具体的な数値と鋭い洞察だけで構成する。最後のセクションを含むすべての文章を必ず完結させる。文章の途中で終わることは絶対に禁止`;
 
   const userContent = buildPrompt(market, news, history, macroStrategy, macroContext, screeningContext, continuityContext);
-  return complete({ system: systemPrompt, user: userContent, maxTokens: 32000 });
+  return complete({ system: systemPrompt, user: userContent, maxTokens: 32000, tier });
 }

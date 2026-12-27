@@ -101,6 +101,7 @@ export interface WeekRecord {
   picks: WeekPick[];
   graded_at?: string;
   lesson?: string;
+  tier?: AiTier;           // 予測を作ったAI
 }
 
 export interface WeekStats {
@@ -108,6 +109,11 @@ export interface WeekStats {
   hit: number;
   byStars: { stars: number; total: number; hit: number }[];
 }
+
+// 使うAIの設定（light=Sonnet / deep=Opus）
+export type AiTier = "light" | "deep";
+export type AiKind = "daily" | "weekly" | "annual";
+export type AiMode = Record<AiKind, AiTier> & { boost_until: string | null };
 
 // 年間総括
 export interface AnnualStats {
@@ -141,6 +147,7 @@ export interface AnnualReport {
   partial: boolean;
   stats: AnnualStats;
   analysis_md: string;
+  tier?: AiTier;           // 振り返りを書いたAI
 }
 
 // ニュース記事

@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import AppShell, { primaryButton } from "@/app/_components/AppShell";
+import AppShell from "@/app/_components/AppShell";
+import GenerateButton from "@/app/_components/GenerateButton";
 import { ChartCard } from "@/app/_components/charts";
-import type { WeekPick, WeekRecord, WeekStats } from "@/types";
+import type { AiTier, WeekPick, WeekRecord, WeekStats } from "@/types";
 
 const CONFIDENCE = ["", "自信がない", "少し自信がない", "少し自信がある", "自信がある", "とても自信がある"];
 
@@ -108,11 +109,11 @@ export default function WeeklyPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const create = async () => {
+  const create = async (tier: AiTier) => {
     setBusy(true);
     setError(null);
     try {
-      const data = await (await fetch("/api/weekly", { method: "POST" })).json() as { error?: string };
+      const data = await (await fetch("/api/weekly", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tier }) })).json() as { error?: string };
       if (data.error) throw new Error(data.error);
       await load();
     } catch (err) {
@@ -129,7 +130,7 @@ export default function WeeklyPage() {
     <AppShell
       active="/weekly"
       title="週間予測"
-      actions={missing ? <button onClick={() => void create()} disabled={busy} className={primaryButton}>{busy ? "分析中…" : "予測を作成"}</button> : null}
+      actions={missing ? <GenerateButton label="予測を作成" busyLabel="分析中…" busy={busy} onSelect={(t) => void create(t)} /> : null}
     >
       <div className="max-w-5xl mx-auto px-4 space-y-5">
         {error && <div className="rounded-2xl bg-rose-50 text-rose-700 text-sm px-4 py-3">{error}</div>}

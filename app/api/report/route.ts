@@ -5,6 +5,8 @@ import { fetchNews } from "@/lib/news";
 import { fetchMacroContext } from "@/lib/macro";
 import { runScreening, type ScreeningResult } from "@/lib/screen";
 import { buildContinuityContext } from "@/lib/continuity";
+import { resolveTier } from "@/lib/aiMode";
+import { MODEL_LABEL } from "@/lib/llm";
 import { generateReport } from "@/lib/claude";
 import { buildCharts, buildChartsHosted } from "@/lib/charts";
 import { buildHtml } from "@/lib/html";
@@ -16,8 +18,12 @@ export const dynamic = "force-dynamic";
 // 構造分析を含むレポートはClaude APIの生成に2分前後かかる（実測128秒）ため、余裕を持って300秒（Fluid compute上限）
 export const maxDuration = 300;
 
-export async function POST() {
+export async function POST(request?: Request) {
   try {
+    // 手動生成は選んだAI、自動生成(Cron)は設定に従う
+    const body = (await request?.json().catch(() => null)) as { tier?: unknown } | null | undefined;
+    const tier = await resolveTier("daily", body?.tier);
+
     // 1. ポートフォリオ読み込み
     const portfolio = await loadPortfolio();
     if (portfolio.length === 0) {
@@ -58,7 +64,7 @@ export async function POST() {
       : `\n## 候補スクリーニング\nデータなし（${screening.note}）。保有外の候補に関する数値は提示できないため、候補分析セクションは「データなし」と明記すること。`;
 
     // 3. Claude APIでレポート生成
-    const reportMd = await generateReport(market, news, longHistory, macroStrategy, macro.text, screeningText, await buildContinuityContext());
+    const reportMd = await generateReport(market, news, longHistory, macroStrategy, macro.text, screeningText, await buildContinuityContext(), tier);
 
     // 「## 📰 本日のマーケットトピックス」セクションをAI分析と分離
     const TOPICS_MARKER = "## 📰 本日のマーケットトピックス";
@@ -72,6 +78,8 @@ export async function POST() {
       analysisHtml = convertMdToHtml(reportMd);
       topicsHtml   = "";
     }
+
+    analysisHtml = `<p style="font-size:0.72rem;color:#94a3b8">分析AI: ${MODEL_LABEL[tier]}</p>` + analysisHtml;
 
     // 4. チャートURL生成
     // Web表示・DB保存用: POST APIでbase64埋め込み → モバイルでも確実に表示
