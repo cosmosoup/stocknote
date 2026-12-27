@@ -1,4 +1,5 @@
 import type { MarketData, HistoryPoint, TrendStats, PortfolioEval } from "@/types";
+import { toSessions } from "./records";
 
 /**
  * AIレポートに渡す「俯瞰・構造」の材料を機械的に算出する。
@@ -164,12 +165,8 @@ ${flags.length ? flags.map((f) => `- ${f}`).join("\n") : "- 特記事項なし"}
 
 /** 記録（report_log）ベースの実績: 保有ポートフォリオ vs S&P500 の期間別成績とドローダウン */
 function recordedPerformance(history: HistoryPoint[]): string {
-  // 週末はYahooが前営業日と同じデータを返し二重計上になるため除外（チャートと同じ扱い）
-  const days = history
-    .filter((h) => {
-      const d = new Date(h.date + "T12:00:00Z").getUTCDay();
-      return d !== 0 && d !== 6;
-    })
+  // 週末・米国祝日の記録は前営業日と同じ値動きのため除外
+  const days = toSessions(history)
     .map((h) => ({ p: h.daily_pct ?? 0, s: h.sp500_chg ?? 0 }));
   if (days.length < 5) return "";
 
@@ -192,7 +189,15 @@ function recordedPerformance(history: HistoryPoint[]): string {
     maxDd = Math.min(maxDd, (mul / peak - 1) * 100);
   }
   const curDd = (mul / peak - 1) * 100;
-  return `\n## 記録ベースの実績（保有銘柄の日次騰落を複利連結。入出金・銘柄入替の影響を除いた値動きの成績）\n${lines.join("\n")}\n- 記録上のピークからの現在の下落率: ${pct(curDd)} / 期間内の最大下落率: ${pct(maxDd)}`;
+
+  // 実測β（直近120営業日の日次騰落の回帰）
+  const recent = days.slice(-120);
+  const mp = recent.reduce((a, d) => a + d.p, 0) / recent.length;
+  const ms = recent.reduce((a, d) => a + d.s, 0) / recent.length;
+  const cov = recent.reduce((a, d) => a + (d.p - mp) * (d.s - ms), 0);
+  const varS = recent.reduce((a, d) => a + (d.s - ms) ** 2, 0);
+  const beta = varS > 0 ? (cov / varS).toFixed(2) : "—";
+  return `\n## 記録ベースの実績（保有銘柄の日次騰落を複利連結。入出金・銘柄入替の影響を除いた値動きの成績）\n${lines.join("\n")}\n- 記録上のピークからの現在の下落率: ${pct(curDd)} / 期間内の最大下落率: ${pct(maxDd)}\n- 株式部分の対S&P500β（直近${recent.length}営業日の実測）: ${beta}（株価シナリオの影響額は「株式評価額×β×S&P500の変化率」で計算すること）`;
 }
 
 /** AIに渡す構造分析の材料一式 */

@@ -1,14 +1,6 @@
-import Anthropic from "@anthropic-ai/sdk";
 import type { MarketData, NewsItem, HistoryPoint } from "@/types";
 import { buildStructureContext } from "./analysis";
-
-let _client: Anthropic | null = null;
-function getClient(): Anthropic {
-  if (!_client) {
-    _client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  }
-  return _client;
-}
+import { complete } from "./llm";
 
 function buildPrompt(
   market: MarketData,
@@ -16,7 +8,8 @@ function buildPrompt(
   history: HistoryPoint[],
   macroStrategy: string,
   macroContext: string,
-  screeningContext: string
+  screeningContext: string,
+  continuityContext: string
 ): string {
   const p = market.portfolio;
   const now = new Date(market.generated_at);
@@ -86,7 +79,7 @@ ${pfLines}`;
     ? `\n## 投資戦略・マクロ仮説（オーナー設定）\n${macroStrategy}`
     : "";
 
-  return `${strategySection}\n${macroContext}\n${structureSection}\n${screeningContext}\n${marketSection}\n${pfSection}${newsSection}`;
+  return `${strategySection}\n${macroContext}\n${structureSection}\n${screeningContext}\n${marketSection}\n${pfSection}\n${continuityContext}${newsSection}`;
 }
 
 /** Claude APIを呼び出してMarkdown形式のレポートを生成 */
@@ -96,7 +89,8 @@ export async function generateReport(
   history: HistoryPoint[],
   macroStrategy = "",
   macroContext = "",
-  screeningContext = ""
+  screeningContext = "",
+  continuityContext = ""
 ): Promise<string> {
   const systemPrompt = `あなたは、マクロ環境の分析を最重視するトップヘッジファンドのポートフォリオ・マネージャーです。
 このポートフォリオのオーナーは中長期投資家（保有期間5年以上を基本とする）です。デイトレードや短期売買は想定していません。
@@ -128,6 +122,12 @@ export async function generateReport(
 - 前日比・本日損益は「今日の出来事」であり、分析と提案の根拠にしない
 - 「本日◯%下落したから」「前日比が大きいから」を単独の理由にした提案は禁止
 - 日次ノイズで結論を変えない。環境変数が変化したときだけ方針を変える
+
+【精度のルール】
+- 影響額の試算は、提供された実測β・為替感応度・評価額から計算し、独自の感応度を仮定しない。計算式を根拠欄に書く。データがない感応度は「試算不可」とする
+- 「前回の売買判断」が提供されている場合、売買判断の冒頭に「前回からの変更点」を書く。変更がなければ「変更なし」と書き、変更する場合は何の変数が変わったかを示す
+- 週間予測が提供されている場合、それと矛盾する短期見通しを書かない（異なる見方をする場合は理由を明記する）
+- 出力前に、引用した数値が提供データと一致しているか、3シナリオの確率の合計が100%かを確認する
 
 【必須セクション（この順で出力する）】
 
@@ -210,33 +210,6 @@ export async function generateReport(
 - 日本語で出力する
 - 【出力長の厳守】レポート全体を必ず9000トークン（目安：日本語12500文字）以内に収める。冗長な前置き・繰り返し・常套句は省き、具体的な数値と鋭い洞察だけで構成する。最後のセクションを含むすべての文章を必ず完結させる。文章の途中で終わることは絶対に禁止`;
 
-  const userContent = buildPrompt(market, news, history, macroStrategy, macroContext, screeningContext);
-
-  const message = await getClient().messages.create({
-    model: "claude-sonnet-5-5",
-    // 思考(thinking)に使ったトークンも max_tokens に含まれるため、レポート本文(約6500トークン)＋思考分を見込んで余裕を持たせる
-    max_tokens: 20000,
-    // 思考の深さ: 既定(high)だと生成に時間がかかりすぎるため medium（マクロの統合判断には思考を使いつつ速度とのバランスを取る）
-    output_config: { effort: "medium" },
-    messages: [
-      {
-        role: "user",
-        content: userContent,
-      },
-    ],
-    system: systemPrompt,
-  });
-
-  // 思考ブロックなどテキスト以外が先頭に来ることがあるため、テキストブロックだけを結合して使う
-  const text = message.content
-    .filter((b): b is Anthropic.TextBlock => b.type === "text")
-    .map((b) => b.text)
-    .join("");
-  if (!text) {
-    throw new Error(`Unexpected response from Claude API (stop_reason: ${message.stop_reason})`);
-  }
-  if (message.stop_reason === "max_tokens") {
-    console.warn("Claude APIの出力が上限(max_tokens)に達し、レポートが途中で切れている可能性があります");
-  }
-  return text;
+  const userContent = buildPrompt(market, news, history, macroStrategy, macroContext, screeningContext, continuityContext);
+  return complete({ system: systemPrompt, user: userContent, maxTokens: 32000 });
 }

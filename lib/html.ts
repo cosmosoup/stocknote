@@ -1,5 +1,6 @@
 import type { MarketData, Charts } from "@/types";
 import { escHtml } from "./markdown";
+import { REPORT_THEME_CSS } from "./reportTheme";
 
 function fmt(n: number, decimals = 2): string {
   return n.toLocaleString("ja-JP", {
@@ -574,6 +575,7 @@ export function buildHtml(
     color: #1e293b;
     font-weight: 600;
   }
+${REPORT_THEME_CSS}
 </style>
 </head>
 <body>
@@ -610,7 +612,7 @@ export function buildHtml(
     <div class="mkt-grid">${marketHtml}</div>
     ${forexHtml}
     <div style="margin-top:10px;font-size:0.68rem;color:#94a3b8;line-height:1.5">
-      ※ 米国指数・個別株の前日比は<strong>前米国営業日の終値</strong>ベースです（レポート生成時点 16:00 JST では米国市場が未開場のため）
+      ※ 米国指数・個別株の前日比は<strong>直近の米国営業日の終値</strong>ベースです
     </div>
   </div>
 

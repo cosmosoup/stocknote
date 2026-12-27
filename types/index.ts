@@ -81,6 +81,68 @@ export interface MarketData {
   generated_at: string;     // 生成日時（ISO文字列）
 }
 
+// 週間予測（月曜に作成、金曜終値で答え合わせ）
+export interface WeekPick {
+  ticker: string;
+  direction: "up" | "down";
+  confidence: number;      // ★1〜5
+  rationale: string;
+  risk: string;
+  baseline: number;        // 基準値（前週末の終値）
+  baseline_date: string;
+  result?: { close: number; close_date: string; return_pct: number; hit: boolean; review?: string };
+}
+
+export interface WeekRecord {
+  week: string;            // 週の月曜日 YYYY-MM-DD
+  created_at: string;
+  late?: boolean;          // 週の途中で作成（基準値は作成時点）
+  market_view: string;
+  picks: WeekPick[];
+  graded_at?: string;
+  lesson?: string;
+}
+
+export interface WeekStats {
+  total: number;
+  hit: number;
+  byStars: { stars: number; total: number; hit: number }[];
+}
+
+// 年間総括
+export interface AnnualStats {
+  year: number;
+  from: string;
+  to: string;
+  sessions: number;
+  port_return: number;
+  sp_return: number;
+  max_dd: number;
+  sp_max_dd: number;
+  vol: number;
+  sp_vol: number;
+  beta: number;
+  win_rate: number;
+  series: { date: string; port: number; sp: number; dd: number }[];
+  daily: { date: string; pct: number }[];
+  monthly: { month: string; port: number; sp: number; vix: number; tnx: number; usdjpy: number; oil: number; gold: number }[];
+  contributions: { ticker: string; points: number; days: number }[];
+  allocation: { month: string; weights: Record<string, number>; cash: number }[];
+  changes: { month: string; added: string[]; removed: string[] }[];
+  assets: { date: string; total_jpy: number; stocks_jpy: number; trust_jpy: number; btc_jpy: number; cash_jpy: number; free_cash_jpy: number }[];
+  best: { date: string; pct: number; sp: number }[];
+  worst: { date: string; pct: number; sp: number }[];
+  predictions: WeekStats & { weeks: { week: string; total: number; hit: number }[] };
+}
+
+export interface AnnualReport {
+  year: number;
+  generated_at: string;
+  partial: boolean;
+  stats: AnnualStats;
+  analysis_md: string;
+}
+
 // ニュース記事
 export interface NewsItem {
   title: string;

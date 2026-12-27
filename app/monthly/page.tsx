@@ -1,8 +1,7 @@
 "use client";
 
+import AppShell, { primaryButton } from "@/app/_components/AppShell";
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import MobileNav from "@/app/_components/MobileNav";
 
 interface MonthlyItem {
   id: number;
@@ -41,7 +40,6 @@ export default function MonthlyPage() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
 
   useEffect(() => {
     fetch("/api/monthly/list")
@@ -53,10 +51,6 @@ export default function MonthlyPage() {
       .catch(() => setLoading(false));
   }, []);
 
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-  };
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -77,62 +71,9 @@ export default function MonthlyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-32 sm:pb-0">
-      {/* ── ナビ ── */}
-      <div className="hidden sm:block sticky top-0 z-10">
-      <nav className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 sm:gap-4">
-            <a href="/" className="text-slate-500 hover:text-slate-900 text-xs sm:text-sm transition-colors">
-              <span className="sm:hidden">‹ 最新</span>
-              <span className="hidden sm:inline">‹ 最新レポート</span>
-            </a>
-            <span className="text-slate-300">|</span>
-            <a href="/history" className="text-slate-500 hover:text-slate-900 text-xs sm:text-sm transition-colors">
-              <span className="sm:hidden">一覧</span>
-              <span className="hidden sm:inline">レポート一覧</span>
-            </a>
-            <span className="text-slate-300">|</span>
-            <span className="text-slate-800 font-semibold text-xs sm:text-sm">
-              <span className="sm:hidden">月次</span>
-              <span className="hidden sm:inline">月次レポート</span>
-            </span>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-4">
-            <button
-              onClick={() => void handleGenerate()}
-              disabled={generating}
-              className="px-2.5 py-1.5 sm:px-3 bg-[#008b8b] hover:bg-[#006d6d] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs rounded-lg font-medium transition-colors whitespace-nowrap"
-            >
-              {generating ? "生成中…" : (
-                <>
-                  <span className="sm:hidden">生成</span>
-                  <span className="hidden sm:inline">今月を生成</span>
-                </>
-              )}
-            </button>
-            <button
-              onClick={() => void handleLogout()}
-              className="text-slate-400 hover:text-slate-600 text-xs transition-colors"
-            >
-              ログアウト
-            </button>
-          </div>
-        </div>
-      </nav>
-      </div>
+    <AppShell active="/history" title="月次レポート" back="/history" actions={<button onClick={() => void handleGenerate()} disabled={generating} className={primaryButton}>{generating ? "生成中…" : "今月を生成"}</button>}>
 
       <div className="max-w-3xl mx-auto px-4 py-6 space-y-4">
-        {/* モバイル: 月次レポート生成ボタン */}
-        <div className="sm:hidden">
-          <button
-            onClick={() => void handleGenerate()}
-            disabled={generating}
-            className="w-full px-4 py-3.5 bg-[#008b8b] hover:bg-[#006d6d] disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-lg font-medium transition-colors text-sm"
-          >
-            {generating ? "生成中…" : "今月の月次レポートを生成"}
-          </button>
-        </div>
 
         {/* エラー */}
         {error && (
@@ -213,7 +154,6 @@ export default function MonthlyPage() {
           </div>
         )}
       </div>
-      <MobileNav active="/history" />
-    </div>
+    </AppShell>
   );
 }

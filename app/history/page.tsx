@@ -1,8 +1,7 @@
 "use client";
 
+import AppShell from "@/app/_components/AppShell";
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import MobileNav from "@/app/_components/MobileNav";
 
 interface HistoryItem {
   id: number;
@@ -51,7 +50,11 @@ export default function HistoryPage() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [monthlyMap, setMonthlyMap] = useState<Map<string, number>>(new Map());
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
+  const [years, setYears] = useState<{ year: number; generated_at: string | null }[]>([]);
+
+  useEffect(() => {
+    fetch("/api/annual").then((r) => r.json()).then((d: { years?: { year: number; generated_at: string | null }[] }) => setYears(d.years ?? [])).catch(() => {});
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -69,41 +72,11 @@ export default function HistoryPage() {
     }).catch(() => setLoading(false));
   }, []);
 
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-  };
 
   const groups = groupByMonth(history);
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-32 sm:pb-0">
-      {/* ── ナビ ── */}
-      <div className="hidden sm:block sticky top-0 z-10">
-      <nav className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 sm:gap-4">
-            <a href="/" className="text-slate-500 hover:text-slate-900 text-xs sm:text-sm transition-colors">
-              <span className="sm:hidden">‹ 最新</span>
-              <span className="hidden sm:inline">‹ 最新レポート</span>
-            </a>
-            <span className="text-slate-300">|</span>
-            <span className="text-slate-800 font-semibold text-xs sm:text-sm">レポート一覧</span>
-            <span className="text-slate-300">|</span>
-            <a href="/monthly" className="text-slate-500 hover:text-slate-900 text-xs sm:text-sm transition-colors">
-              <span className="sm:hidden">月次</span>
-              <span className="hidden sm:inline">月次レポート</span>
-            </a>
-          </div>
-          <button
-            onClick={() => void handleLogout()}
-            className="text-slate-400 hover:text-slate-600 text-xs transition-colors"
-          >
-            ログアウト
-          </button>
-        </div>
-      </nav>
-      </div>
+    <AppShell active="/history" title="レポート" actions={<a href="/monthly" className="px-3 py-2 rounded-full bg-white text-xs font-semibold text-slate-600 shadow-sm">月次</a>}>
 
       <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
         {loading ? (
@@ -114,16 +87,20 @@ export default function HistoryPage() {
           </div>
         ) : (
           <div className="page-enter">
-            {/* モバイル: 月次レポートへのリンク */}
-            <div className="sm:hidden mb-4 space-y-2">
-              <a
-                href="/monthly"
-                className="flex items-center justify-between bg-white rounded-lg border border-slate-200 shadow-sm px-5 py-3.5 hover:bg-slate-50 transition-colors"
-              >
-                <span className="text-slate-700 text-sm font-medium">📅 月次レポート一覧</span>
-                <span className="text-slate-400 text-lg leading-none">›</span>
-              </a>
-            </div>
+            {/* 年間総括 */}
+            {years.length > 0 && (
+              <div className="grid sm:grid-cols-2 gap-3 mb-6">
+                {years.map((y) => (
+                  <a key={y.year} href={`/annual/${y.year}`} className="sn-hero p-5 flex items-center justify-between transition-transform active:scale-[0.98]">
+                    <div>
+                      <div className="num text-3xl font-bold">{y.year}</div>
+                      <div className="text-xs text-slate-400 mt-1">年間総括　{y.generated_at ? "作成済み" : "未作成"}</div>
+                    </div>
+                    <span className="text-2xl text-slate-400">›</span>
+                  </a>
+                ))}
+              </div>
+            )}
 
             {/* 月別グループリスト */}
             {groups.map((group) => {
@@ -200,7 +177,6 @@ export default function HistoryPage() {
           </div>
         )}
       </div>
-      <MobileNav active="/history" />
-    </div>
+    </AppShell>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
+import AppShell from "@/app/_components/AppShell";
 import { useState, useEffect, useRef } from "react";
 import type { AssetSnapshot } from "@/types";
-import MobileNav from "@/app/_components/MobileNav";
 
 const QUICKCHART = "https://quickchart.io/chart";
 
@@ -193,29 +193,8 @@ export default function AssetsPage() {
         @media (min-width: 640px) { .chart-grid { grid-template-columns: 3fr 2fr; } }
       `}</style>
 
-      <div className="min-h-screen bg-slate-100 pb-32 sm:pb-0">
+      <AppShell active="/assets" title="総資産">
 
-        {/* Nav */}
-        <div className="hidden sm:block sticky top-0 z-10">
-        <nav className="bg-white border-b border-slate-200 shadow-sm">
-          <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <a href="/">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.png" alt="StockNote" className="h-10 w-auto"
-                  onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
-              </a>
-              <span className="hidden sm:inline text-slate-300 select-none">|</span>
-              <span className="hidden sm:inline text-slate-700 font-semibold text-sm">総資産</span>
-            </div>
-            <div className="flex items-center gap-4">
-              <a href="/"          className="text-slate-500 hover:text-slate-900 transition-colors text-xs sm:text-sm">最新レポート</a>
-              <a href="/history"   className="hidden sm:inline text-slate-500 hover:text-slate-900 transition-colors text-sm">レポート一覧</a>
-              <a href="/portfolio" className="text-slate-500 hover:text-slate-900 transition-colors text-xs sm:text-sm">資産管理</a>
-            </div>
-          </div>
-        </nav>
-        </div>
 
         <div className="max-w-5xl mx-auto px-4 py-6">
 
@@ -407,8 +386,7 @@ export default function AssetsPage() {
             </div>
           )}
         </div>
-        <MobileNav active="/assets" />
-      </div>
+      </AppShell>
     </>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
+import AppShell, { primaryButton } from "@/app/_components/AppShell";
+import WeeklyStrip from "@/app/_components/WeeklyStrip";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
-import MobileNav from "@/app/_components/MobileNav";
 import ReportIframe from "@/app/_components/ReportIframe";
 
 interface ReportSummary {
@@ -31,7 +31,6 @@ export default function HomePage() {
   const [progress, setProgress] = useState(0);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const router = useRouter();
 
   const fetchLatestReport = useCallback(async () => {
     try {
@@ -86,65 +85,9 @@ export default function HomePage() {
     }
   };
 
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-  };
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-32 sm:pb-0">
-      {/* ナビゲーション */}
-      <div className="hidden sm:block sticky top-0 z-10">
-      <nav className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-          <a href="/" className="flex items-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.png"
-              alt="StockNote"
-              className="h-11 w-auto"
-              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-            />
-          </a>
-          <div className="flex items-center gap-2 sm:gap-4">
-            <a href="/market" className="text-slate-500 hover:text-slate-900 text-xs sm:text-sm transition-colors">
-              <span className="sm:hidden">市況</span>
-              <span className="hidden sm:inline">マーケット速報</span>
-            </a>
-            <a href="/history" className="text-slate-500 hover:text-slate-900 text-xs sm:text-sm transition-colors">
-              <span className="sm:hidden">一覧</span>
-              <span className="hidden sm:inline">レポート一覧</span>
-            </a>
-            <a href="/assets" className="text-slate-500 hover:text-slate-900 text-xs sm:text-sm transition-colors">
-              <span className="sm:hidden">資産</span>
-              <span className="hidden sm:inline">総資産</span>
-            </a>
-            <a href="/portfolio" className="text-slate-500 hover:text-slate-900 text-xs sm:text-sm transition-colors">
-              <span className="sm:hidden">管理</span>
-              <span className="hidden sm:inline">資産管理</span>
-            </a>
-            <button
-              onClick={() => void handleGenerate()}
-              disabled={generating}
-              className="px-2.5 py-1.5 sm:px-4 bg-[#008b8b] hover:bg-[#006d6d] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs sm:text-sm rounded-lg font-medium transition-colors whitespace-nowrap"
-            >
-              {generating ? "生成中…" : (
-                <>
-                  <span className="sm:hidden">生成</span>
-                  <span className="hidden sm:inline">今すぐ生成</span>
-                </>
-              )}
-            </button>
-            <button
-              onClick={() => void handleLogout()}
-              className="text-slate-400 hover:text-slate-600 text-xs transition-colors"
-            >
-              ログアウト
-            </button>
-          </div>
-        </div>
-      </nav>
-      </div>
+    <AppShell active="/" title="ホーム" actions={<button onClick={() => void handleGenerate()} disabled={generating} className={primaryButton}>{generating ? "生成中…" : "今すぐ生成"}</button>}>
 
       {/* エラー */}
       {error && (
@@ -208,6 +151,8 @@ export default function HomePage() {
         </div>
       )}
 
+      {!loading && <WeeklyStrip />}
+
       {/* レポート表示 */}
       {reportHtml && !loading && (
         <div className="w-full page-enter">
@@ -215,7 +160,6 @@ export default function HomePage() {
         </div>
       )}
 
-      <MobileNav active="/" onGenerate={() => void handleGenerate()} generating={generating} />
-    </div>
+    </AppShell>
   );
 }

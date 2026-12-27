@@ -1,4 +1,5 @@
 import type { PortfolioEval, HistoryPoint, Charts, MarketData } from "@/types";
+import { toSessions } from "./records";
 
 const QUICKCHART_BASE = "https://quickchart.io/chart";
 
@@ -158,12 +159,8 @@ function buildBarConfig(portfolio: PortfolioEval[]): { config: object; height: n
 function buildCompareConfig(
   history: HistoryPoint[]
 ): { config: object; portPct: number; sp500Pct: number } | null {
-  // 土日は市場が休場 → Yahoo Financeが前営業日と同じデータを返すため複利チェーンで二重カウントになる
-  // ※ dateキーは report_date（UNIQUE制約あり）なので同日重複は発生しない
-  const tradingDays = history.filter(h => {
-    const day = new Date(h.date + "T12:00:00Z").getUTCDay(); // 0=日, 6=土
-    return day !== 0 && day !== 6;
-  });
+  // 週末・米国祝日の記録は前営業日と同じ値動きのため除外（二重計上を防ぐ）
+  const tradingDays = toSessions(history);
   if (tradingDays.length < 2) return null;
 
   let portMul = 1;
@@ -300,10 +297,7 @@ function computeCompareStats(
   history: HistoryPoint[],
   compareCfg: { portPct: number; sp500Pct: number }
 ): Charts["compareStats"] {
-  const tradingDays = history.filter(h => {
-    const day = new Date(h.date + "T12:00:00Z").getUTCDay();
-    return day !== 0 && day !== 6;
-  });
+  const tradingDays = toSessions(history);
   return {
     portPct: compareCfg.portPct,
     sp500Pct: compareCfg.sp500Pct,

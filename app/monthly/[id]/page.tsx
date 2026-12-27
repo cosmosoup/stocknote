@@ -1,8 +1,8 @@
 "use client";
 
+import AppShell from "@/app/_components/AppShell";
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
-import MobileNav from "@/app/_components/MobileNav";
 import ReportIframe from "@/app/_components/ReportIframe";
 
 interface MonthlyReportData {
@@ -16,7 +16,6 @@ interface MonthlyReportData {
 }
 
 export default function MonthlyDetailPage() {
-  const router = useRouter();
   const params = useParams();
   const id = params.id as string;
 
@@ -40,10 +39,6 @@ export default function MonthlyDetailPage() {
     void fetchReport();
   }, [id]);
 
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-  };
 
   const monthLabel = data
     ? (() => {
@@ -66,60 +61,7 @@ export default function MonthlyDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-32 sm:pb-0">
-      {/* ── ナビ ── */}
-      <div className="hidden sm:block sticky top-0 z-10">
-      <nav className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-          {/* 左: モバイルはシンプル戻るリンク / PC はフルパンくず */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            {/* モバイルのみ */}
-            <a
-              href="/monthly"
-              className="sm:hidden text-slate-500 hover:text-slate-800 text-sm transition-colors shrink-0"
-            >
-              ‹ 月次一覧
-            </a>
-            {/* PC のみ */}
-            <a
-              href="/history"
-              className="hidden sm:inline text-slate-500 hover:text-slate-800 text-sm transition-colors shrink-0"
-            >
-              ‹ レポート一覧
-            </a>
-            <span className="hidden sm:inline text-slate-300 shrink-0">|</span>
-            <a
-              href="/monthly"
-              className="hidden sm:inline text-slate-500 hover:text-slate-800 text-sm transition-colors shrink-0"
-            >
-              月次レポート一覧
-            </a>
-            {monthLabel && (
-              <>
-                <span className="hidden sm:inline text-slate-300 shrink-0">|</span>
-                <span className="hidden sm:inline text-slate-700 text-sm font-medium truncate">
-                  📅 {monthLabel}
-                </span>
-              </>
-            )}
-          </div>
-          {/* 右: PC は月次%も表示 / モバイルはログアウトのみ */}
-          <div className="flex items-center gap-3 sm:gap-4 shrink-0 ml-4">
-            {data && (
-              <span className={`hidden sm:inline text-sm font-mono font-semibold tabular-nums ${pctColor(data.monthly_pct)}`}>
-                月次: {data.monthly_pct >= 0 ? "+" : ""}{data.monthly_pct.toFixed(2)}%
-              </span>
-            )}
-            <button
-              onClick={() => void handleLogout()}
-              className="text-slate-400 hover:text-slate-600 text-xs transition-colors"
-            >
-              ログアウト
-            </button>
-          </div>
-        </div>
-      </nav>
-      </div>
+    <AppShell active="/history" title="月次レポート" back="/monthly">
 
       {/* ── コンテンツ ── */}
       {loading && (
@@ -138,7 +80,6 @@ export default function MonthlyDetailPage() {
       )}
 
       {data && !loading && <ReportIframe html={data.report_html} defaultHeight={1200} sandbox="allow-same-origin allow-scripts" />}
-      <MobileNav active="/history" />
-    </div>
+    </AppShell>
   );
 }

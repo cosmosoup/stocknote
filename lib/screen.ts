@@ -241,7 +241,7 @@ async function fetchFundamentals(symbol: string): Promise<Fundamentals | null> {
       opMargin: rv(f.operatingMargins),
       debtToEquity: rv(f.debtToEquity),
       shortPct: rv(k.shortPercentOfFloat),
-      nextEarnings: ed[0]?.fmt ?? null,
+      nextEarnings: ed.map((d) => d.fmt).find((d) => d && d >= new Date().toISOString().slice(0, 10)) ?? null, // 過去日付は除外
     };
   } catch {
     return null;

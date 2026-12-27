@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, Noto_Sans_JP } from "next/font/google";
 import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const noto = Noto_Sans_JP({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--font-noto", preload: false });
 
 export const metadata: Metadata = {
   title: "StockNote",
@@ -30,8 +34,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ja">
-      <body className="bg-slate-100 text-slate-900 min-h-screen">
+    <html lang="ja" className={`${inter.variable} ${noto.variable}`}>
+      <body className="min-h-screen font-sans">
         {children}
       </body>
     </html>

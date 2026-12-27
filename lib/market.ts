@@ -8,10 +8,11 @@ interface YahooMeta {
   currency?: string;
   fiftyTwoWeekHigh?: number;
   fiftyTwoWeekLow?: number;
+  gmtoffset?: number;
 }
 interface YahooResponse {
   chart: {
-    result: Array<{ meta: YahooMeta }> | null;
+    result: Array<{ meta: YahooMeta; timestamp?: number[]; indicators?: { quote?: Array<{ close?: (number | null)[] }> } }> | null;
     error: object | null;
   };
 }
@@ -33,7 +34,7 @@ export async function fetchYahooQuote(
   symbol: string
 ): Promise<{ price: number; change_pct: number; dataDate?: string; week52High?: number; week52Low?: number } | null> {
   try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=2d`;
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`;
     const res = await fetch(url, {
       headers: {
         "User-Agent":
@@ -52,8 +53,20 @@ export async function fetchYahooQuote(
       regularMarketTime,
       fiftyTwoWeekHigh,
       fiftyTwoWeekLow,
+      gmtoffset = 0,
     } = result.meta;
-    const change_pct = prev > 0 ? ((price - prev) / prev) * 100 : 0;
+    // 前日比の基準は「直近の取引日より前の最後の終値」。
+    // chartPreviousClose は取得期間の直前の終値（range=5dなら約6営業日前）なので使わない
+    const dayOf = (t: number) => Math.floor((t + gmtoffset) / 86400);
+    const stamps = result.timestamp ?? [];
+    const closes = result.indicators?.quote?.[0]?.close ?? [];
+    const marketDay = dayOf(regularMarketTime ?? stamps[stamps.length - 1] ?? 0);
+    let previousClose = prev;
+    for (let i = stamps.length - 1; i >= 0; i--) {
+      const c = closes[i];
+      if (c && dayOf(stamps[i]) < marketDay) { previousClose = c; break; }
+    }
+    const change_pct = previousClose > 0 ? ((price - previousClose) / previousClose) * 100 : 0;
     // regularMarketTime: Unix timestamp → 米国時間（ET）の日付文字列
     const dataDate = regularMarketTime
       ? new Date(regularMarketTime * 1000).toLocaleDateString("ja-JP", {
@@ -603,15 +616,11 @@ export async function fetchMarketData(
     total_cost_jpy > 0 ? (total_gain_jpy / total_cost_jpy) * 100 : 0;
 
   // 本日損益：各銘柄の前日比を構成比で加重平均
-  const daily_gain_jpy =
-    evaluated.reduce(
-      (sum, e) => sum + (e.current_price_jpy * e.shares * e.change_pct) / 100,
-      0
-    ) / 10000;
-  const daily_pct =
-    (total_jpy - daily_gain_jpy) > 0
-      ? (daily_gain_jpy / (total_jpy - daily_gain_jpy)) * 100
-      : 0;
+  // 前日の評価額は「現在の評価額 ÷ (1 + 前日比)」
+  const prev_total_jpy =
+    evaluated.reduce((sum, e) => sum + (e.current_price_jpy * e.shares) / (1 + e.change_pct / 100), 0) / 10000;
+  const daily_gain_jpy = total_jpy - prev_total_jpy;
+  const daily_pct = prev_total_jpy > 0 ? (daily_gain_jpy / prev_total_jpy) * 100 : 0;
 
   return {
     usdjpy,

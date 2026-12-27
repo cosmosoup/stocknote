@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 // Vercel Cron Jobから毎日 22:00 UTC (翌日07:00 JST) に呼ばれる
-// 実行する /api/report の処理に合わせて300秒（Claude APIの生成が2分前後かかるため）
+// レポート生成(2〜3分)と週間予測を並行実行するため300秒
 export const maxDuration = 300;
 
 export async function GET(request: NextRequest) {
@@ -19,7 +19,11 @@ export async function GET(request: NextRequest) {
   // /api/report と同じ処理を内部呼び出し
   // （コード重複を避けるためRouteHandlerを直接importして再利用）
   const { POST } = await import("@/app/api/report/route");
+  const { runWeeklyTick } = await import("@/lib/weekly");
 
-  // GETリクエストをPOSTとして転送
-  return POST();
+  // 週間予測(月曜に作成・週末に採点)はレポートと独立して実行し、片方の失敗が他方に影響しないようにする
+  const [report, weekly] = await Promise.allSettled([POST(), runWeeklyTick()]);
+  if (weekly.status === "rejected") console.error("週間予測の処理に失敗:", weekly.reason);
+  if (report.status === "rejected") throw report.reason;
+  return report.value;
 }

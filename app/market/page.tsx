@@ -1,8 +1,7 @@
 "use client";
 
+import AppShell, { primaryButton } from "@/app/_components/AppShell";
 import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import MobileNav from "@/app/_components/MobileNav";
 import type { MarketData, NewsItem, PortfolioEval } from "@/types";
 
 function pctColor(n: number) {
@@ -93,7 +92,6 @@ export default function MarketPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const router = useRouter();
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -115,10 +113,6 @@ export default function MarketPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-  };
 
   const sortedPortfolio = market
     ? [...market.portfolio].sort((a, b) => b.weight - a.weight)
@@ -140,48 +134,8 @@ export default function MarketPage() {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-32 sm:pb-0">
-      {/* ── ナビ ── */}
-      <div className="hidden sm:block sticky top-0 z-10">
-        <nav className="bg-white border-b border-slate-200 shadow-sm">
-          <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-2 sm:gap-4">
-              <a href="/" className="text-slate-500 hover:text-slate-900 text-xs sm:text-sm transition-colors">
-                ‹ 最新レポート
-              </a>
-              <span className="text-slate-300">|</span>
-              <span className="text-slate-900 text-sm font-medium">マーケット速報</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => void load(true)}
-                disabled={refreshing}
-                className="px-3 py-1.5 bg-[#008b8b] hover:bg-[#006d6d] disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs sm:text-sm rounded-lg font-medium transition-colors"
-              >
-                {refreshing ? "更新中…" : "更新"}
-              </button>
-              <button
-                onClick={() => void handleLogout()}
-                className="text-slate-400 hover:text-slate-600 text-xs transition-colors"
-              >
-                ログアウト
-              </button>
-            </div>
-          </div>
-        </nav>
-      </div>
+    <AppShell active="/market" title="市況" actions={<button onClick={() => void load(true)} disabled={refreshing} className={primaryButton}>{refreshing ? "更新中…" : "更新"}</button>}>
 
-      {/* ── モバイル用ヘッダー ── */}
-      <div className="sm:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
-        <span className="text-slate-900 text-sm font-medium">マーケット速報</span>
-        <button
-          onClick={() => void load(true)}
-          disabled={refreshing}
-          className="px-3 py-1.5 bg-[#008b8b] hover:bg-[#006d6d] disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs rounded-lg font-medium transition-colors"
-        >
-          {refreshing ? "更新中…" : "更新"}
-        </button>
-      </div>
 
       <div className="max-w-3xl mx-auto px-4 py-5">
         {error && (
@@ -380,7 +334,6 @@ export default function MarketPage() {
         )}
       </div>
 
-      <MobileNav active="/market" />
-    </div>
+    </AppShell>
   );
 }

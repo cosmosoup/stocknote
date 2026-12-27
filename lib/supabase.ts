@@ -75,6 +75,7 @@ export async function getHistoryData(limit = 30): Promise<HistoryPoint[]> {
     .order("report_date", { ascending: false }) // 最新から取得して直近limit件を確実に得る
     .limit(limit);
   if (error) return [];
+  const fixes = await (await import("./corrections")).getChangeFixes();
   // 時系列順（古い→新しい）に並び替えて返す
   return ([...(data as {
     report_date: string;
@@ -84,10 +85,10 @@ export async function getHistoryData(limit = 30): Promise<HistoryPoint[]> {
     market_data: { sp500_chg?: number; usdjpy?: number } | null;
   }[])].reverse()).map((r) => ({
     date: r.report_date,
-    daily_pct: r.daily_pct ?? 0,
+    daily_pct: fixes.get(r.report_date)?.daily_pct ?? r.daily_pct ?? 0,
     total_pct: r.total_pct,
     total_jpy: r.total_jpy,
-    sp500_chg: r.market_data?.sp500_chg ?? 0,
+    sp500_chg: fixes.get(r.report_date)?.sp500_chg ?? r.market_data?.sp500_chg ?? 0,
     usdjpy: r.market_data?.usdjpy,
   }));
 }
@@ -103,7 +104,7 @@ export async function getReportHistory(limit?: number): Promise<Omit<ReportLog, 
   while (limit === undefined || rows.length < limit) {
     const { data, error } = await db
       .from("report_log")
-      .select("id, created_at, daily_pct, total_pct, total_jpy")
+      .select("id, report_date, created_at, daily_pct, total_pct, total_jpy")
       .order("created_at", { ascending: false })
       .range(rows.length, rows.length + PAGE - 1);
     if (error) return rows;
@@ -111,7 +112,12 @@ export async function getReportHistory(limit?: number): Promise<Omit<ReportLog, 
     rows.push(...page);
     if (page.length < PAGE) break;
   }
-  return limit === undefined ? rows : rows.slice(0, limit);
+  const fixes = await (await import("./corrections")).getChangeFixes();
+  const fixed = rows.map((r) => {
+    const f = fixes.get((r as { report_date?: string }).report_date ?? "");
+    return f ? { ...r, daily_pct: f.daily_pct } : r;
+  });
+  return limit === undefined ? fixed : fixed.slice(0, limit);
 }
 
 /** マクロ投資戦略を取得 */

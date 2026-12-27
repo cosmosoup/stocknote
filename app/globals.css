@@ -3,60 +3,82 @@
 
 /* ─── StockNote Design System ─────────────────────────────────── */
 
+@theme inline {
+  --font-sans: var(--font-inter), var(--font-noto), "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.125rem;
+  --radius-xl: 1.375rem;
+  --radius-2xl: 1.75rem;
+}
+
 @layer base {
   body {
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    font-feature-settings: "palt";
+    background: #f4f5f7;
+    color: #0b1220;
   }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled) { cursor: pointer; }
 }
 
-/* ページ読み込み時のコンテンツ出現アニメーション
-   全ページ共通。データ取得完了後に .page-enter クラスを付与する。
-   translateY は最小限（8px）にとどめ、重力感を出しすぎない。       */
-/* ページ読み込み完了後のコンテンツ出現（opacity のみ）
-   translateY は使わない。動きは不要で、フェードだけで十分。     */
+/* ページ読み込み完了後のコンテンツ出現 */
 @keyframes sn-enter {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
 }
-.page-enter {
-  animation: sn-enter 0.4s ease both;
-}
+.page-enter { animation: sn-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
-/* チャート画像のフェードイン（全チャート共通） */
+/* チャートのフェードイン */
 @keyframes chart-enter {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.chart-anim {
-  animation: chart-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
+.chart-anim { animation: chart-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 /* 読み込み中パルス */
-@keyframes sn-pulse {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.4; }
-}
+@keyframes sn-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 .sn-pulse { animation: sn-pulse 1.6s ease-in-out infinite; }
 
-/* ─── 共通ユーティリティ ──────────────────────────────────────── */
-
-/* 数値: 等幅・詰め */
 .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 
-/* カード: hover は背景色変化のみ。移動しない。 */
-.sn-card {
+/* カード: 線ではなく柔らかい影で面を分ける（既存ページの白カードにも適用） */
+.sn-card,
+.bg-white.border.border-slate-200 {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  border: 1px solid rgb(15 23 42 / 0.05);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 12px 32px -18px rgb(15 23 42 / 0.18);
+}
+.sn-card { border-radius: 1.25rem; }
+
+/* 濃色のヒーローカード */
+.sn-hero {
+  color: #f8fafc;
+  border-radius: 1.75rem;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(20 184 166 / 0.35), transparent 55%),
+    radial-gradient(100% 120% at 0% 100%, rgb(99 102 241 / 0.25), transparent 60%),
+    #0b1220;
+  box-shadow: 0 24px 48px -24px rgb(11 18 32 / 0.55);
 }
 
-/* セクション見出し（小見出しラベル） */
 .sn-label {
   font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #94a3b8;
 }
+
+/* 総括の本文 */
+.sn-prose { line-height: 1.9; color: #475569; font-size: 0.92rem; }
+.sn-prose h2 { font-size: 1.05rem; font-weight: 700; color: #0b1220; margin: 1.8rem 0 0.7rem; }
+.sn-prose h2:first-child { margin-top: 0; }
+.sn-prose h3 { font-size: 0.95rem; font-weight: 700; color: #008b8b; margin: 1.1rem 0 0.4rem; }
+.sn-prose p { margin-bottom: 0.8rem; }
+.sn-prose ul { list-style: disc; padding-left: 1.3rem; margin-bottom: 0.8rem; }
+.sn-prose ol { list-style: decimal; padding-left: 1.3rem; margin-bottom: 0.8rem; }
+.sn-prose strong { color: #0b1220; }
+.sn-prose table { display: block; overflow-x: auto; font-size: 0.82rem; margin-bottom: 0.8rem; }
+.sn-prose th, .sn-prose td { border-bottom: 1px solid #e2e8f0; padding: 0.45rem 0.6rem; text-align: left; }

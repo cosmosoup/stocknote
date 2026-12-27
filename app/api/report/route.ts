@@ -4,6 +4,7 @@ import { fetchMarketData, fetchBtcJpy } from "@/lib/market";
 import { fetchNews } from "@/lib/news";
 import { fetchMacroContext } from "@/lib/macro";
 import { runScreening, type ScreeningResult } from "@/lib/screen";
+import { buildContinuityContext } from "@/lib/continuity";
 import { generateReport } from "@/lib/claude";
 import { buildCharts, buildChartsHosted } from "@/lib/charts";
 import { buildHtml } from "@/lib/html";
@@ -57,7 +58,7 @@ export async function POST() {
       : `\n## 候補スクリーニング\nデータなし（${screening.note}）。保有外の候補に関する数値は提示できないため、候補分析セクションは「データなし」と明記すること。`;
 
     // 3. Claude APIでレポート生成
-    const reportMd = await generateReport(market, news, longHistory, macroStrategy, macro.text, screeningText);
+    const reportMd = await generateReport(market, news, longHistory, macroStrategy, macro.text, screeningText, await buildContinuityContext());
 
     // 「## 📰 本日のマーケットトピックス」セクションをAI分析と分離
     const TOPICS_MARKER = "## 📰 本日のマーケットトピックス";

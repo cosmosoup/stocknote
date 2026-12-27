@@ -1,8 +1,8 @@
 "use client";
 
+import AppShell from "@/app/_components/AppShell";
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
-import MobileNav from "@/app/_components/MobileNav";
 import ReportIframe from "@/app/_components/ReportIframe";
 
 interface ReportData {
@@ -15,7 +15,6 @@ interface ReportData {
 }
 
 export default function HistoryDetailPage() {
-  const router = useRouter();
   const params = useParams();
   const id = params.id as string;
 
@@ -39,10 +38,6 @@ export default function HistoryDetailPage() {
     void fetchReport();
   }, [id]);
 
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-  };
 
   const dateStr = data
     ? new Date(data.created_at).toLocaleDateString("ja-JP", {
@@ -58,44 +53,7 @@ export default function HistoryDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-32 sm:pb-0">
-      {/* ── ナビ ── */}
-      <div className="hidden sm:block sticky top-0 z-10">
-      <nav className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-          {/* 左: 戻るリンク + 日付 */}
-          <div className="flex items-center gap-3 min-w-0">
-            <a
-              href="/history"
-              className="text-slate-500 hover:text-slate-800 text-sm transition-colors shrink-0"
-            >
-              ‹ レポート一覧
-            </a>
-            {dateStr && (
-              <>
-                <span className="text-slate-300 shrink-0">|</span>
-                <span className="text-slate-700 text-sm font-medium truncate">{dateStr}</span>
-              </>
-            )}
-          </div>
-
-          {/* 右: 本日比 + ログアウト */}
-          <div className="flex items-center gap-4 shrink-0 ml-4">
-            {data && (
-              <span className={`text-sm font-mono font-semibold tabular-nums ${pctColor(data.daily_pct)}`}>
-                {data.daily_pct >= 0 ? "+" : ""}{data.daily_pct.toFixed(2)}%
-              </span>
-            )}
-            <button
-              onClick={() => void handleLogout()}
-              className="text-slate-400 hover:text-slate-600 text-xs transition-colors"
-            >
-              ログアウト
-            </button>
-          </div>
-        </div>
-      </nav>
-      </div>
+    <AppShell active="/history" title={dateStr || "レポート"} back="/history">
 
       {/* ── コンテンツ ── */}
       {loading && (
@@ -114,7 +72,6 @@ export default function HistoryDetailPage() {
       )}
 
       {data && !loading && <ReportIframe html={data.report_html} defaultHeight={1200} />}
-      <MobileNav active="/history" />
-    </div>
+    </AppShell>
   );
 }

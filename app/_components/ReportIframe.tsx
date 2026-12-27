@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { REPORT_THEME_CSS } from "@/lib/reportTheme";
 
 // テーブル横スクロール用スタイル（旧レポートにも動的注入）
 const TABLE_FIX_CSS = `
@@ -8,7 +9,7 @@ const TABLE_FIX_CSS = `
   overflow-x: auto !important;
   -webkit-overflow-scrolling: touch;
   margin: 12px 0;
-  border-radius: 8px;
+  border-radius: 14px;
   border: 1px solid #e2e8f0;
 }
 .rpt-tbl-wrap table {
@@ -33,11 +34,11 @@ const TABLE_FIX_CSS = `
 }
 `;
 
-function applyTableScroll(doc: Document) {
-  if (!doc.getElementById("__rpt_tbl_fix")) {
+function applyStyles(doc: Document) {
+  if (!doc.getElementById("__sn_theme")) {
     const style = doc.createElement("style");
-    style.id = "__rpt_tbl_fix";
-    style.textContent = TABLE_FIX_CSS;
+    style.id = "__sn_theme";
+    style.textContent = TABLE_FIX_CSS + REPORT_THEME_CSS;
     (doc.head ?? doc.body).appendChild(style);
   }
 
@@ -50,6 +51,41 @@ function applyTableScroll(doc: Document) {
   });
 }
 
+/** AI分析の長文を、見出しごとの開閉カードにする。売買判断は先頭に移して開いておく */
+function toCards(doc: Document) {
+  const report = doc.querySelector<HTMLElement>(".report:not(.topics-section)");
+  if (!report || report.dataset.cards) return;
+  const nodes = Array.from(report.children);
+  if (nodes.filter((n) => n.tagName === "H2").length < 3) return;
+  report.dataset.cards = "1";
+
+  const cards: HTMLDetailsElement[] = [];
+  let body: HTMLElement | null = null;
+  for (const node of nodes) {
+    if (node.tagName === "H2") {
+      const card = doc.createElement("details");
+      card.className = "sn-acc";
+      const summary = doc.createElement("summary");
+      summary.textContent = node.textContent;
+      body = doc.createElement("div");
+      body.className = "sn-acc-body";
+      card.append(summary, body);
+      cards.push(card);
+      node.remove();
+    } else if (body) {
+      body.appendChild(node);
+    }
+  }
+  const key = cards.find((c) => /売買判断|アクション/.test(c.querySelector("summary")?.textContent ?? ""));
+  if (key) {
+    key.open = true;
+    key.classList.add("sn-key");
+  } else {
+    cards[0].open = true;
+  }
+  for (const card of key ? [key, ...cards.filter((c) => c !== key)] : cards) report.appendChild(card);
+  report.closest(".section")?.classList.add("sn-plain");
+}
 
 interface Props {
   html: string;
@@ -63,6 +99,9 @@ export default function ReportIframe({
   sandbox = "allow-same-origin allow-scripts",
 }: Props) {
   const [height, setHeight] = useState(defaultHeight);
+  const observer = useRef<ResizeObserver | null>(null);
+
+  useEffect(() => () => observer.current?.disconnect(), []);
 
   return (
     <iframe
@@ -71,9 +110,14 @@ export default function ReportIframe({
       style={{ width: "100%", height, border: "none", display: "block" }}
       onLoad={(e) => {
         const doc = e.currentTarget.contentDocument;
-        if (!doc) return;
-        applyTableScroll(doc);
-        setHeight((doc.body?.scrollHeight ?? defaultHeight) + 40);
+        if (!doc?.body) return;
+        applyStyles(doc);
+        toCards(doc);
+        const fit = () => setHeight(doc.body.offsetHeight + 8);
+        observer.current?.disconnect();
+        observer.current = new ResizeObserver(fit);
+        observer.current.observe(doc.body);
+        fit();
       }}
       title="StockNote Report"
     />

@@ -1,4 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { toSessions } from "./records";
+import { getChangeFixes } from "./corrections";
 import { getSupabase, getMacroStrategy } from "./supabase";
 import { convertMdToHtml, escHtml } from "./markdown";
 
@@ -45,17 +47,22 @@ export async function buildMonthlyAggregate(): Promise<MonthlyAggregate | null> 
   const db = getSupabase();
   const { data, error } = await db
     .from("report_log")
-    .select("created_at, daily_pct, total_pct, total_jpy, market_data")
+    .select("report_date, created_at, daily_pct, total_pct, total_jpy, market_data")
     .order("created_at", { ascending: false })
     .limit(31);
 
   if (error || !data || data.length < 2) return null;
 
-  // 昇順に並び替え・週末除外（土日は市場休場のため前営業日と同一データが重複記録される）
-  const sorted = [...data].reverse().filter((r) => {
-    const day = new Date((r.created_at as string).slice(0, 10) + "T12:00:00Z").getUTCDay();
-    return day !== 0 && day !== 6; // 0=日, 6=土
-  });
+  // 昇順に並び替え、週末・米国祝日の重複記録を除外する
+  const fixes = await getChangeFixes();
+  const sorted = toSessions(
+    [...data].reverse().map((r) => ({
+      ...r,
+      date: r.report_date as string,
+      daily_pct: fixes.get(r.report_date as string)?.daily_pct ?? (r.daily_pct as number) ?? 0,
+      sp500_chg: fixes.get(r.report_date as string)?.sp500_chg ?? (r.market_data as Record<string, number> | null)?.sp500_chg ?? 0,
+    }))
+  );
 
   if (sorted.length < 2) return null;
 
@@ -63,10 +70,10 @@ export async function buildMonthlyAggregate(): Promise<MonthlyAggregate | null> 
     const md = r.market_data as Record<string, number> | null;
     return {
       date: (r.created_at as string).slice(0, 10),
-      daily_pct: (r.daily_pct as number) ?? 0,
+      daily_pct: r.daily_pct,
       total_pct: (r.total_pct as number) ?? 0,
       total_jpy: (r.total_jpy as number) ?? 0,
-      sp500_chg: md?.sp500_chg ?? 0,
+      sp500_chg: r.sp500_chg,
       usdjpy: md?.usdjpy ?? 0,
       vix: md?.vix ?? 0,
       fear_greed: md?.fear_greed ?? 0,

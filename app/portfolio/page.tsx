@@ -1,8 +1,7 @@
 "use client";
 
+import AppShell from "@/app/_components/AppShell";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
-import MobileNav from "@/app/_components/MobileNav";
 import type { PortfolioItem } from "@/types";
 
 const EMPTY_FORM: Partial<PortfolioItem> = {
@@ -10,7 +9,6 @@ const EMPTY_FORM: Partial<PortfolioItem> = {
 };
 
 export default function PortfolioPage() {
-  const router = useRouter();
 
   const [macroStrategy, setMacroStrategy] = useState("");
   const [macroSaving, setMacroSaving] = useState(false);
@@ -141,28 +139,11 @@ export default function PortfolioPage() {
     await fetchPortfolio();
   };
 
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
-  };
 
   const isJp = (ticker: string) => /^\d{4}$/.test(ticker);
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-32 sm:pb-0">
-      <div className="hidden sm:block sticky top-0 z-10">
-      <nav className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <a href="/" className="text-slate-500 hover:text-slate-900 text-sm">← 最新レポート</a>
-            <span className="text-slate-900 font-semibold">📋 資産管理</span>
-          </div>
-          <button onClick={() => void handleLogout()} className="text-slate-400 hover:text-slate-600 text-xs transition-colors">
-            ログアウト
-          </button>
-        </div>
-      </nav>
-      </div>
+    <AppShell active="/portfolio" title="資産管理">
 
       <div className="max-w-4xl mx-auto px-4 py-6 space-y-6 page-enter">
 
@@ -489,7 +470,6 @@ export default function PortfolioPage() {
           </>
         )}
       </div>
-      <MobileNav active="/portfolio" />
-    </div>
+    </AppShell>
   );
 }
