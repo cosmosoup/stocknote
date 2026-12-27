@@ -69,6 +69,31 @@ export async function fetchYahooQuote(
 }
 
 /**
+ * 株式分割・併合の補正（closes を直接書き換える。補正したら true）
+ * Yahooは一部銘柄（例: 日本のETF）で分割前の価格を補正せずに返す。
+ * 前日比が「ちょうど整数分の1（分割）／整数倍（併合）」になる日を分割とみなし、それ以前の価格を新基準に揃える
+ */
+export function adjustForSplits(closes: number[]): boolean {
+  let adjusted = false;
+  for (let i = 1; i < closes.length; i++) {
+    const r = closes[i] / closes[i - 1];
+    let factor = 0;
+    if (r <= 0.55) {
+      const k = Math.round(1 / r);
+      if (k >= 2 && Math.abs(1 / r - k) / k < 0.08) factor = 1 / k;
+    } else if (r >= 1.8) {
+      const k = Math.round(r);
+      if (Math.abs(r - k) / k < 0.08) factor = k;
+    }
+    if (factor) {
+      for (let j = 0; j < i; j++) closes[j] *= factor;
+      adjusted = true;
+    }
+  }
+  return adjusted;
+}
+
+/**
  * 1年分の日足終値から中期トレンド指標を算出
  * ※ 前日比用の fetchYahooQuote とは別取得（range=1y では chartPreviousClose が1年前の値になるため）
  */
@@ -92,24 +117,7 @@ async function fetchYahooTrend(symbol: string): Promise<TrendStats | null> {
     const n = closes.length;
     if (n < 10) return null;
 
-    // 株式分割・併合の補正: Yahooは一部銘柄（例: 日本のETF）で分割前の価格を補正せずに返す。
-    // 前日比が「ちょうど整数分の1（分割）／整数倍（併合）」になる日を分割とみなし、それ以前の価格を新基準に揃える
-    let splitAdjusted = false;
-    for (let i = 1; i < n; i++) {
-      const r = closes[i] / closes[i - 1];
-      let factor = 0;
-      if (r <= 0.55) {
-        const k = Math.round(1 / r);
-        if (k >= 2 && Math.abs(1 / r - k) / k < 0.08) factor = 1 / k;
-      } else if (r >= 1.8) {
-        const k = Math.round(r);
-        if (Math.abs(r - k) / k < 0.08) factor = k;
-      }
-      if (factor) {
-        for (let j = 0; j < i; j++) closes[j] *= factor;
-        splitAdjusted = true;
-      }
-    }
+    const splitAdjusted = adjustForSplits(closes);
 
     const last = closes[n - 1];
     const retBack = (days: number): number | null =>
@@ -231,6 +239,10 @@ const ETF_SECTOR_MAP: Record<string, string> = {
   // ── ETF: コモディティ ──
   GLD: "コモディティ", IAU: "コモディティ", SLV: "コモディティ",
   USO: "コモディティ", DJP: "コモディティ",
+  // ── ETF: 日本の証券コードで上場する全世界・米国連動ETF（日本株ではなく海外株式の分散型ファンド）──
+  "2559": "全世界ETF",  // MAXIS 全世界株式(オール・カントリー)
+  "2558": "米国ETF",    // MAXIS 米国株式(S&P500)
+  "2631": "米国ETF",    // MAXIS 米国株式(NASDAQ100)
 
   // ── 個別株: テクノロジー ──
   AAPL: "テクノロジー", MSFT: "テクノロジー", NVDA: "テクノロジー",

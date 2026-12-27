@@ -71,7 +71,6 @@ function portfolioStructure(market: MarketData): string {
   const byWeight = [...p].sort((a, b) => b.weight - a.weight);
   const cashW = Math.max(0, 100 - p.reduce((s, e) => s + e.weight, 0));
 
-  const top = (n: number) => byWeight.slice(0, n).reduce((s, e) => s + e.weight, 0);
   const usdW = p.filter((e) => !e.is_jpy).reduce((s, e) => s + e.weight, 0);
   const jpyW = p.filter((e) => e.is_jpy).reduce((s, e) => s + e.weight, 0);
   const usdHoldingsUsd = p.filter((e) => !e.is_jpy).reduce((s, e) => s + e.current_price * e.shares, 0);
@@ -86,6 +85,20 @@ function portfolioStructure(market: MarketData): string {
 
   const singles = p.filter((e) => !isBroadFund(e));
   const singlesW = singles.reduce((s, e) => s + e.weight, 0);
+  const fundsW = p.reduce((s, e) => s + e.weight, 0) - singlesW;
+
+  // 実効エクスポージャー（概算）: ETFは銘柄数ではなく「何に連動しているか」で見る
+  // 全世界ETFの米国比率は約62%と仮定（概算）。米国上場の個別株は米国企業とみなす（ADRは概算）
+  const usShare: Record<string, number> = { "米国ETF": 1, "全世界ETF": 0.62, "先進国ETF": 0, "新興国ETF": 0 };
+  let usEq = 0, nonUsEq = 0, bondW = 0, cmdW = 0;
+  for (const e of p) {
+    const sec = e.sector ?? "";
+    if (sec === "債券ETF") bondW += e.weight;
+    else if (sec === "コモディティ") cmdW += e.weight;
+    else if (sec in usShare) { usEq += e.weight * usShare[sec]; nonUsEq += e.weight * (1 - usShare[sec]); }
+    else if (e.is_jpy) nonUsEq += e.weight;
+    else usEq += e.weight;
+  }
 
   // 保有構成の中期リターン概算（現保有を期間初から持っていた場合・現地通貨ベース・為替除く）
   const withTrend = p.filter((e) => e.trend);
@@ -135,10 +148,12 @@ function portfolioStructure(market: MarketData): string {
   return `
 ## ポートフォリオの構造
 - 構成: 株式等 ${(100 - cashW).toFixed(1)}% / 現金 ${cashW.toFixed(1)}%（総資産比）
-- 集中度: 上位1銘柄 ${top(1).toFixed(1)}% / 上位3銘柄 ${top(3).toFixed(1)}% / 上位5銘柄 ${top(5).toFixed(1)}%
+- 分散型ファンド（指数・全世界・地域ETF等）: ${fundsW.toFixed(1)}% / 個別株: ${singlesW.toFixed(1)}%
+  ※ VOO・VTなどの分散型ファンドは数百〜数千銘柄に連動しており、「1銘柄に集中している」とは見なさない。評価対象は下の実効エクスポージャー（何の経済要因・地域・通貨・金利にさらされているか）
+- 実効エクスポージャー（概算）: 米国株式 ${usEq.toFixed(1)}% / 米国以外の株式 ${nonUsEq.toFixed(1)}% / 債券 ${bondW.toFixed(1)}% / コモディティ ${cmdW.toFixed(1)}% / 現金 ${cashW.toFixed(1)}%（全世界ETFの米国比率を約62%と仮定）
 - 通貨: USD建て ${usdW.toFixed(1)}% / JPY建て ${jpyW.toFixed(1)}%（USD/JPY ±1円 → 評価額 ±${fxPerYen.toFixed(1)}万円）
-- セクター・種別: ${sectorLine}
-- 個別株（ETF除く）合計: ${singlesW.toFixed(1)}%
+- 保有の内訳（種別）: ${sectorLine}
+- 個別株の最大保有: ${singles.length ? [...singles].sort((a, b) => b.weight - a.weight).slice(0, 3).map((e) => `${e.ticker} ${e.weight.toFixed(1)}%`).join(" / ") : "なし"}
 ${perfLine ? `- 現在の保有構成を期間初から保有していた場合の概算（現地通貨・為替除く）: ${perfLine}\n` : ""}
 ### 銘柄別の中期トレンド
 ${holdingLines.join("\n")}

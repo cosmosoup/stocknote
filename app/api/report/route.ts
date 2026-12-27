@@ -3,6 +3,7 @@ import { loadPortfolio, saveReportLog, getHistoryData, getMacroStrategy, getCash
 import { fetchMarketData, fetchBtcJpy } from "@/lib/market";
 import { fetchNews } from "@/lib/news";
 import { fetchMacroContext } from "@/lib/macro";
+import { runScreening, type ScreeningResult } from "@/lib/screen";
 import { generateReport } from "@/lib/claude";
 import { buildCharts, buildChartsHosted } from "@/lib/charts";
 import { buildHtml } from "@/lib/html";
@@ -38,12 +39,25 @@ export async function POST() {
     // withTrend: 1年分の日足から中期トレンド(騰落率・移動平均・高値比)を算出（AIの俯瞰分析用）
     const market = await fetchMarketData(portfolio, cashJpy, { withTrend: true });
 
-    // マクロ環境・先行きの変数（金利・物価・雇用・信用・センチメント・IPO・決算・経済指標カレンダー・FRB）
-    const macro = await fetchMacroContext(market, portfolio.map((p) => p.ticker));
+    // マクロ環境・先行きの変数（金利・物価・雇用・信用・センチメント・IPO・決算・経済指標カレンダー・FRB）と、
+    // 保有外を含む全候補のスクリーニング（セクター横断のリスク・リターン・勝率・ファンダメンタル比較）を並行取得
+    const [macro, screening] = await Promise.all([
+      fetchMacroContext(market, portfolio.map((p) => p.ticker)),
+      runScreening(market).catch((err): ScreeningResult => ({
+        text: "",
+        ok: false,
+        note: err instanceof Error ? err.message : "不明なエラー",
+      })),
+    ]);
     if (macro.failed.length) console.warn("マクロデータの一部を取得できませんでした:", macro.failed.join(", "));
+    if (!screening.ok) console.warn("候補スクリーニングを実施できませんでした:", screening.note);
+    else console.log("候補スクリーニング:", screening.note);
+    const screeningText = screening.ok
+      ? screening.text
+      : `\n## 候補スクリーニング\nデータなし（${screening.note}）。保有外の候補に関する数値は提示できないため、候補分析セクションは「データなし」と明記すること。`;
 
     // 3. Claude APIでレポート生成
-    const reportMd = await generateReport(market, news, longHistory, macroStrategy, macro.text);
+    const reportMd = await generateReport(market, news, longHistory, macroStrategy, macro.text, screeningText);
 
     // 「## 📰 本日のマーケットトピックス」セクションをAI分析と分離
     const TOPICS_MARKER = "## 📰 本日のマーケットトピックス";
